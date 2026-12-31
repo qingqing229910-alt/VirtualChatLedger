@@ -12,8 +12,10 @@ jobs:
       - uses: actions/checkout@v4
       - name: Build unsigned app
         run: |
-          xcodebuild -project VirtualChatLedger.xcodeproj -scheme VirtualChatLedger -configuration Release -sdk iphoneos -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
+          set -o pipefail
+          xcodebuild -project VirtualChatLedger.xcodeproj -scheme VirtualChatLedger -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" DEVELOPMENT_TEAM="" build 2>&1 | tee build.log
       - name: Package IPA
+        if: success()
         run: |
           APP=$(find build/Build/Products -name "VirtualChatLedger.app" -maxdepth 3 | head -1)
           echo "APP=$APP"
@@ -22,12 +24,20 @@ jobs:
           zip -r VirtualChatLedger.ipa Payload
           ls -lh VirtualChatLedger.ipa
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: VirtualChatLedger-ipa
-          path: VirtualChatLedger.ipa
-      - name: Release IPA
+          path: |
+            VirtualChatLedger.ipa
+            build.log
+          if-no-files-found: ignore
+      - name: Release IPA and log
+        if: always()
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v1.0.0
           name: VirtualChatLedger v1.0.0
-          files: VirtualChatLedger.ipa
+          files: |
+            VirtualChatLedger.ipa
+            build.log
+          fail_on_unmatched_files: false
