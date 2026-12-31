@@ -1,0 +1,33 @@
+name: Build IPA
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build unsigned app
+        run: |
+          xcodebuild -project VirtualChatLedger.xcodeproj -scheme VirtualChatLedger -configuration Release -sdk iphoneos -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
+      - name: Package IPA
+        run: |
+          APP=$(find build/Build/Products -name "VirtualChatLedger.app" -maxdepth 3 | head -1)
+          echo "APP=$APP"
+          mkdir -p Payload
+          cp -R "$APP" Payload/
+          zip -r VirtualChatLedger.ipa Payload
+          ls -lh VirtualChatLedger.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VirtualChatLedger-ipa
+          path: VirtualChatLedger.ipa
+      - name: Release IPA
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.0
+          name: VirtualChatLedger v1.0.0
+          files: VirtualChatLedger.ipa
